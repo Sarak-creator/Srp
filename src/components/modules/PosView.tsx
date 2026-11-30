@@ -49,6 +49,19 @@ import {
 import { ThermalReceiptModal } from '../pos/ThermalReceiptModal';
 import { ProductVisual } from '@/components/common/ProductVisual';
 
+const DEFAULT_WALK_IN_CUSTOMER: Customer = {
+  id: 'cust-retail',
+  customerCode: 'CUST-000',
+  fullName: 'អតិថិជនទូទៅ (Walk-in)',
+  phoneNumber: '000000000',
+  deliveryAddress: 'ទិញផ្ទាល់នៅរោងចក្រ',
+  totalDebtUsd: 0,
+  totalDebtKhr: 0,
+  emptyContainersHeld: 0,
+  isActive: true,
+  createdAt: '2025-01-01T00:00:00.000Z',
+};
+
 interface PosViewProps {
   products: Product[];
   customers: Customer[];
@@ -56,7 +69,8 @@ interface PosViewProps {
   activeUser: UserAccount;
   containerUnits?: ContainerUnitItem[];
   onCompleteOrder: (order: Order, updatedCustomer?: Customer) => void;
-  onAddCustomer: (newCustomer: Customer) => void;
+  onAddCustomer?: (newCustomer: Customer) => void;
+  onSaveCustomer?: (newCustomer: Customer) => void;
 }
 
 interface CartItem extends OrderItem {
@@ -64,17 +78,21 @@ interface CartItem extends OrderItem {
 }
 
 export const PosView: React.FC<PosViewProps> = ({
-  products,
-  customers,
+  products = [],
+  customers = [],
   settings,
   activeUser,
   containerUnits = [],
   onCompleteOrder,
   onAddCustomer,
+  onSaveCustomer,
 }) => {
+  const effectiveCustomers =
+    customers && customers.length > 0 ? customers : [DEFAULT_WALK_IN_CUSTOMER];
+
   // State
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
-    customers[0]?.id || 'cust-retail'
+    effectiveCustomers[0]?.id || 'cust-retail'
   );
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -102,12 +120,18 @@ export const PosView: React.FC<PosViewProps> = ({
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
 
-  // Selected customer object
-  const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) || customers[0];
+  // Exchange rate with safe fallback
+  const exchangeRate = settings?.exchangeRateKhrPerUsd || 4100;
+
+  // Selected customer object (with fallback to DEFAULT_WALK_IN_CUSTOMER)
+  const selectedCustomer =
+    effectiveCustomers.find((c) => c.id === selectedCustomerId) ||
+    effectiveCustomers[0] ||
+    DEFAULT_WALK_IN_CUSTOMER;
 
   // Cart Calculations
   const subtotalUsd = cart.reduce((sum, item) => sum + item.totalUsd, 0);
-  const subtotalKhr = usdToKhr(subtotalUsd, settings.exchangeRateKhrPerUsd);
+  const subtotalKhr = usdToKhr(subtotalUsd, exchangeRate);
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   // Effective Discount Calculation (ជា %, ជារៀល ៛, ឥតគិតថ្លៃ Free)
@@ -129,7 +153,7 @@ export const PosView: React.FC<PosViewProps> = ({
       const khrVal = Math.max(0, parseFloat(discountInputValue) || 0);
       discountDisplayValue = khrVal;
       effectiveDiscountKhr = Math.min(subtotalKhr, khrVal);
-      effectiveDiscountUsd = Number((effectiveDiscountKhr / settings.exchangeRateKhrPerUsd).toFixed(2));
+      effectiveDiscountUsd = Number((effectiveDiscountKhr / exchangeRate).toFixed(2));
     }
   }
 
@@ -153,13 +177,14 @@ export const PosView: React.FC<PosViewProps> = ({
     }
   };
 
-  // Filter products by search
-  const filteredProducts = products.filter(
+  // Filter products by search (with null-safe string handling)
+  const filteredProducts = (products || []).filter(
     (p) =>
+      p &&
       p.isActive &&
-      (p.nameKh.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.productCode.toLowerCase().includes(searchQuery.toLowerCase()))
+      ((p.nameKh || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.nameEn || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.productCode || '').toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   // Add Product to Cart with selected price mode (Retail vs Wholesale)
@@ -272,7 +297,11 @@ export const PosView: React.FC<PosViewProps> = ({
       createdAt: new Date().toISOString(),
     };
 
-    onAddCustomer(newCustomer);
+    if (onAddCustomer) {
+      onAddCustomer(newCustomer);
+    } else if (onSaveCustomer) {
+      onSaveCustomer(newCustomer);
+    }
     setSelectedCustomerId(newCustomer.id);
     setIsCustomerModalOpen(false);
     setNewCustName('');
@@ -302,7 +331,7 @@ export const PosView: React.FC<PosViewProps> = ({
       paidUsd = grandTotalUsd;
     }
 
-    const totalPaidInUsdEquivalent = paidUsd + (paidKhr > 0 ? paidKhr / settings.exchangeRateKhrPerUsd : 0);
+    const totalPaidInUsdEquivalent = paidUsd + (paidKhr > 0 ? paidKhr / exchangeRate : 0);
     const remainingDebtUsd = grandTotalUsd === 0 ? 0 : Math.max(0, Number((grandTotalUsd - totalPaidInUsdEquivalent).toFixed(2)));
 
     let paymentStatus: PaymentStatus = 'paid';
@@ -319,21 +348,22 @@ export const PosView: React.FC<PosViewProps> = ({
       containersDelivered20L > 0 ? containersDelivered20L : autoDelivered20L;
 
     const previousHeld = selectedCustomer?.emptyContainersHeld || 0;
+    const previousDebt = selectedCustomer?.totalDebtUsd || 0;
     const netBottleChange = effectiveDelivered20L - containersReturned20L;
     const totalHeld = Math.max(0, previousHeld + netBottleChange);
 
     const newOrder: Order = {
       id: generateUuid(),
       invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
-      customerId: selectedCustomer.id,
-      customerName: selectedCustomer.fullName,
-      customerPhone: selectedCustomer.phoneNumber,
-      cashierName: activeUser.fullName,
+      customerId: selectedCustomer?.id || DEFAULT_WALK_IN_CUSTOMER.id,
+      customerName: selectedCustomer?.fullName || DEFAULT_WALK_IN_CUSTOMER.fullName,
+      customerPhone: selectedCustomer?.phoneNumber || DEFAULT_WALK_IN_CUSTOMER.phoneNumber,
+      cashierName: activeUser?.fullName || 'អ្នកគិតលុយ',
       orderDate: new Date().toISOString(),
       status: 'completed',
       paymentStatus,
       paymentMethod,
-      exchangeRate: settings.exchangeRateKhrPerUsd,
+      exchangeRate: exchangeRate,
       subtotalUsd,
       discountUsd: effectiveDiscountUsd,
       discountKhr: effectiveDiscountKhr,
@@ -356,10 +386,10 @@ export const PosView: React.FC<PosViewProps> = ({
 
     const updatedCustomer: Customer = {
       ...selectedCustomer,
-      totalDebtUsd: Number((selectedCustomer.totalDebtUsd + remainingDebtUsd).toFixed(2)),
+      totalDebtUsd: Number((previousDebt + remainingDebtUsd).toFixed(2)),
       totalDebtKhr: usdToKhr(
-        selectedCustomer.totalDebtUsd + remainingDebtUsd,
-        settings.exchangeRateKhrPerUsd
+        previousDebt + remainingDebtUsd,
+        exchangeRate
       ),
       emptyContainersHeld: totalHeld,
     };
@@ -461,114 +491,124 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
 
           {/* Product Cards Grid - MyPOS Inspired Responsive Adaptive Grid */}
-          <div className="flex-1 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 min-[1920px]:grid-cols-5 min-[2400px]:grid-cols-6 gap-2.5 sm:gap-3 items-stretch content-start">
-            {filteredProducts.map((product) => {
-              const is20L = product.isRefill20l;
-              const retailPrice = product.retailPriceKhr || product.salePriceKhr || 0;
-              const wholesalePrice = product.wholesalePriceKhr || 0;
-              const activePrice =
-                priceMode === 'wholesale' && wholesalePrice > 0 ? wholesalePrice : retailPrice;
+          {filteredProducts.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-900/40 rounded-3xl border border-slate-800/60 my-auto">
+              <Package className="w-12 h-12 text-slate-600 mb-3" />
+              <p className="text-sm font-bold text-slate-300">មិនមានទំនិញក្នុងបញ្ជីទេ</p>
+              <p className="text-xs text-slate-500 mt-1">
+                {searchQuery ? 'រកមិនឃើញទំនិញតាមពាក្យស្វែងរកនេះឡើយ' : 'មិនទាន់មានមុខទំនិញណាមួយនៅឡើយទេ'}
+              </p>
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 min-[1920px]:grid-cols-5 min-[2400px]:grid-cols-6 gap-2.5 sm:gap-3 items-stretch content-start">
+              {filteredProducts.map((product) => {
+                const is20L = product.isRefill20l;
+                const retailPrice = product.retailPriceKhr || product.salePriceKhr || 0;
+                const wholesalePrice = product.wholesalePriceKhr || 0;
+                const activePrice =
+                  priceMode === 'wholesale' && wholesalePrice > 0 ? wholesalePrice : retailPrice;
 
-              const cartItem = cart.find((i) => i.productId === product.id);
-              const cartQuantity = cartItem ? cartItem.quantity : 0;
-              const isInCart = cartQuantity > 0;
+                const cartItem = cart.find((i) => i.productId === product.id);
+                const cartQuantity = cartItem ? cartItem.quantity : 0;
+                const isInCart = cartQuantity > 0;
 
-              return (
-                <article
-                  key={product.id}
-                  onClick={() => handleAddToCart(product)}
-                  className={`group relative flex flex-col justify-between h-full p-2.5 sm:p-3 rounded-2xl sm:rounded-3xl border text-left transition-all duration-200 select-none cursor-pointer active:scale-[0.98] overflow-hidden ${
-                    isInCart
-                      ? 'bg-slate-900 border-cyan-500/80 shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-500/30'
-                      : 'bg-slate-900/90 hover:bg-slate-900 border-slate-800 hover:border-cyan-500/50 shadow-sm hover:shadow-md'
-                  }`}
-                >
-                  <div className="flex flex-col">
-                    {/* 1. Strict Aspect-Ratio Visual Banner */}
-                    <div className="relative w-full aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shrink-0 flex items-center justify-center group-hover:border-slate-700 transition">
-                      <ProductVisual
-                        unit={product.unit}
-                        isRefill20l={product.isRefill20l}
-                        productCode={product.productCode}
-                        showRipples={false}
-                      />
+                return (
+                  <article
+                    key={product.id}
+                    onClick={() => handleAddToCart(product)}
+                    className={`group relative flex flex-col justify-between h-full p-2.5 sm:p-3 rounded-2xl sm:rounded-3xl border text-left transition-all duration-200 select-none cursor-pointer active:scale-[0.98] overflow-hidden ${
+                      isInCart
+                        ? 'bg-slate-900 border-cyan-500/80 shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-500/30'
+                        : 'bg-slate-900/90 hover:bg-slate-900 border-slate-800 hover:border-cyan-500/50 shadow-sm hover:shadow-md'
+                    }`}
+                  >
+                    <div className="flex flex-col">
+                      {/* 1. Strict Aspect-Ratio Visual Banner */}
+                      <div className="relative w-full aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 shrink-0 flex items-center justify-center group-hover:border-slate-700 transition">
+                        <ProductVisual
+                          unit={product.unit}
+                          isRefill20l={product.isRefill20l}
+                          productCode={product.productCode}
+                          showRipples={false}
+                        />
 
-                      {/* Top-Left Code Badge */}
-                      <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-[9px] font-mono font-bold bg-slate-950/85 backdrop-blur-md text-cyan-400 border border-slate-800 shadow-sm">
-                        {product.productCode}
-                      </span>
+                        {/* Top-Left Code Badge */}
+                        <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md text-[9px] font-mono font-bold bg-slate-950/85 backdrop-blur-md text-cyan-400 border border-slate-800 shadow-sm">
+                          {product.productCode}
+                        </span>
 
-                      {/* Top-Right Unit Badge */}
-                      <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-md text-[9px] font-bold bg-cyan-950/85 backdrop-blur-md text-cyan-300 border border-cyan-800/50 shadow-sm">
-                        {getUnitLabel(product.unit)}
-                      </span>
+                        {/* Top-Right Unit Badge */}
+                        <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-md text-[9px] font-bold bg-cyan-950/85 backdrop-blur-md text-cyan-300 border border-cyan-800/50 shadow-sm">
+                          {getUnitLabel(product.unit)}
+                        </span>
 
-                      {/* Floating In-Cart Badge */}
-                      {isInCart && (
-                        <div className="absolute bottom-2 left-2 z-10 animate-in zoom-in-75 duration-150">
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-2 py-0.5 text-[9px] font-black text-slate-950 shadow-md">
-                            <Check className="w-2.5 h-2.5" /> {cartQuantity}
+                        {/* Floating In-Cart Badge */}
+                        {isInCart && (
+                          <div className="absolute bottom-2 left-2 z-10 animate-in zoom-in-75 duration-150">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-2 py-0.5 text-[9px] font-black text-slate-950 shadow-md">
+                              <Check className="w-2.5 h-2.5" /> {cartQuantity}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Bottom-Right Refill indicator if 20L */}
+                        {is20L && !isInCart && (
+                          <span className="absolute bottom-2 left-2 z-10 px-1.5 py-0.5 rounded-md text-[8px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                            ប្តូរសំបក ២០L
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 2. Standardized Fixed-Height Title Block (Strictly 40px) */}
+                      <div className="mt-2 h-10 flex flex-col justify-start overflow-hidden">
+                        <h4
+                          title={product.nameKh}
+                          className="text-xs sm:text-[13px] font-bold text-white group-hover:text-cyan-300 transition-colors line-clamp-1 leading-snug"
+                        >
+                          {product.nameKh}
+                        </h4>
+                        <p className="text-[10px] text-slate-400 mt-0.5 truncate font-medium">
+                          {product.nameEn || 'SRP Pure Water'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* 3. Footer: Active Price & MyPOS Action Button (Strictly Fixed Height 40px) */}
+                    <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1 h-10">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <span
+                            className={`text-xs sm:text-sm lg:text-base font-black font-mono leading-none truncate ${
+                              priceMode === 'wholesale' ? 'text-emerald-400' : 'text-cyan-300'
+                            }`}
+                          >
+                            {formatCurrency(activePrice, 'KHR')}
+                          </span>
+                          <span className="text-[8px] font-bold uppercase tracking-wider px-1 py-0.2 rounded bg-slate-800 text-slate-400 shrink-0">
+                            {priceMode === 'wholesale' ? 'ដុំ' : 'រាយ'}
                           </span>
                         </div>
-                      )}
-
-                      {/* Bottom-Right Refill indicator if 20L */}
-                      {is20L && !isInCart && (
-                        <span className="absolute bottom-2 left-2 z-10 px-1.5 py-0.5 rounded-md text-[8px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                          ប្តូរសំបក ២០L
-                        </span>
-                      )}
-                    </div>
-
-                    {/* 2. Standardized Fixed-Height Title Block (Strictly 40px) */}
-                    <div className="mt-2 h-10 flex flex-col justify-start overflow-hidden">
-                      <h4
-                        title={product.nameKh}
-                        className="text-xs sm:text-[13px] font-bold text-white group-hover:text-cyan-300 transition-colors line-clamp-1 leading-snug"
-                      >
-                        {product.nameKh}
-                      </h4>
-                      <p className="text-[10px] text-slate-400 mt-0.5 truncate font-medium">
-                        {product.nameEn || 'SRP Pure Water'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 3. Footer: Active Price & MyPOS Action Button (Strictly Fixed Height 40px) */}
-                  <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1 h-10">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <span
-                          className={`text-xs sm:text-sm lg:text-base font-black font-mono leading-none truncate ${
-                            priceMode === 'wholesale' ? 'text-emerald-400' : 'text-cyan-300'
-                          }`}
-                        >
-                          {formatCurrency(activePrice, 'KHR')}
-                        </span>
-                        <span className="text-[8px] font-bold uppercase tracking-wider px-1 py-0.2 rounded bg-slate-800 text-slate-400 shrink-0">
-                          {priceMode === 'wholesale' ? 'ដុំ' : 'រាយ'}
-                        </span>
+                        <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">
+                          ≈ {formatCurrency(khrToUsd(activePrice, exchangeRate), 'USD')}
+                        </p>
                       </div>
-                      <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">
-                        ≈ {formatCurrency(khrToUsd(activePrice, settings.exchangeRateKhrPerUsd), 'USD')}
-                      </p>
-                    </div>
 
-                    {/* MyPOS Quick Tap Target Button */}
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-black transition shrink-0 shadow-sm ${
-                        isInCart
-                          ? 'bg-cyan-500 text-slate-950 shadow-cyan-500/20'
-                          : 'bg-cyan-950/60 text-cyan-400 border border-cyan-800/50 group-hover:bg-cyan-500 group-hover:text-slate-950'
-                      }`}
-                    >
-                      {isInCart ? `+${cartQuantity}` : '+'}
+                      {/* MyPOS Quick Tap Target Button */}
+                      <div
+                        className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-black transition shrink-0 shadow-sm ${
+                          isInCart
+                            ? 'bg-cyan-500 text-slate-950 shadow-cyan-500/20'
+                            : 'bg-cyan-950/60 text-cyan-400 border border-cyan-800/50 group-hover:bg-cyan-500 group-hover:text-slate-950'
+                        }`}
+                      >
+                        {isInCart ? `+${cartQuantity}` : '+'}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* RIGHT: POS Order Cart & Checkout (5 Cols on desktop, full on mobile when cart active) */}
@@ -603,9 +643,9 @@ export const PosView: React.FC<PosViewProps> = ({
                 onChange={(e) => setSelectedCustomerId(e.target.value)}
                 className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500 truncate"
               >
-                {customers.map((c) => (
+                {effectiveCustomers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.fullName} ({c.emptyContainersHeld > 0 ? `${c.emptyContainersHeld} ធុងជំពាក់` : 'គ្មានជំពាក់ធុង'})
+                    {c.fullName} ({(c.emptyContainersHeld || 0) > 0 ? `${c.emptyContainersHeld} ធុងជំពាក់` : 'គ្មានជំពាក់ធុង'})
                   </option>
                 ))}
               </select>
@@ -625,14 +665,14 @@ export const PosView: React.FC<PosViewProps> = ({
             <div className="py-2 px-3 my-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between text-[11px]">
               <div>
                 <span className="text-slate-400">ជំពាក់លុយចាស់៖ </span>
-                <span className={selectedCustomer.totalDebtUsd > 0 ? 'font-bold text-rose-400' : 'text-slate-300'}>
-                  {formatUsd(selectedCustomer.totalDebtUsd)}
+                <span className={(selectedCustomer.totalDebtUsd || 0) > 0 ? 'font-bold text-rose-400' : 'text-slate-300'}>
+                  {formatUsd(selectedCustomer.totalDebtUsd || 0)}
                 </span>
               </div>
               <div>
                 <span className="text-slate-400">សំបកធុងកាន់កាប់៖ </span>
                 <span className="font-bold text-cyan-300 px-1.5 py-0.2 bg-cyan-950 rounded border border-cyan-800/40">
-                  {selectedCustomer.emptyContainersHeld} ធុង
+                  {selectedCustomer.emptyContainersHeld || 0} ធុង
                 </span>
               </div>
             </div>
@@ -696,7 +736,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 ចរន្តសំបកធុង ២០L (Empty Bottle Exchange)
               </span>
               <span className="text-[10px] text-cyan-400 font-normal">
-                ជំពាក់សរុប: {Math.max(0, (selectedCustomer.emptyContainersHeld || 0) + (containersDelivered20L - containersReturned20L))} ធុង
+                ជំពាក់សរុប: {Math.max(0, (selectedCustomer?.emptyContainersHeld || 0) + (containersDelivered20L - containersReturned20L))} ធុង
               </span>
             </div>
 
@@ -750,11 +790,11 @@ export const PosView: React.FC<PosViewProps> = ({
 
             {/* Live calculation breakdown */}
             <div className="pt-1.5 border-t border-cyan-800/30 flex items-center justify-between text-[10px] text-slate-300">
-              <span>ជំពាក់ចាស់: <b className="text-white">{selectedCustomer.emptyContainersHeld || 0}</b></span>
+              <span>ជំពាក់ចាស់: <b className="text-white">{selectedCustomer?.emptyContainersHeld || 0}</b></span>
               <span>+ ដឹកជញ្ជូន: <b className="text-cyan-300">+{containersDelivered20L}</b></span>
               <span>- យកត្រឡប់: <b className="text-emerald-400">-{containersReturned20L}</b></span>
               <span className="font-bold text-amber-300">
-                = សរុប: {Math.max(0, (selectedCustomer.emptyContainersHeld || 0) + (containersDelivered20L - containersReturned20L))} ធុង
+                = សរុប: {Math.max(0, (selectedCustomer?.emptyContainersHeld || 0) + (containersDelivered20L - containersReturned20L))} ធុង
               </span>
             </div>
           </div>
