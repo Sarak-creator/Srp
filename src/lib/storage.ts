@@ -137,6 +137,20 @@ export const StorageService = {
   saveUsers(users: UserAccount[]): void {
     setItem(STORAGE_KEYS.USERS, users);
   },
+  saveUser(user: UserAccount): void {
+    const users = this.getUsers();
+    const idx = users.findIndex((u) => u.id === user.id);
+    if (idx >= 0) {
+      users[idx] = user;
+    } else {
+      users.push(user);
+    }
+    this.saveUsers(users);
+  },
+  deleteUser(id: string): void {
+    const users = this.getUsers().filter((u) => u.id !== id);
+    this.saveUsers(users);
+  },
 
   getContainerUnits(): ContainerUnitItem[] {
     return getItem<ContainerUnitItem[]>(STORAGE_KEYS.CONTAINER_UNITS, []);

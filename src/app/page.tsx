@@ -14,6 +14,7 @@ import {
   Supplier,
   SystemSettings,
   UserAccount,
+  UserRole,
   CustomerPayment,
   ContainerUnitItem,
 } from '@/types/water-factory';
@@ -336,6 +337,84 @@ export default function AppHome() {
 
     const ok = await SupabaseService.deleteContainerUnit(unitId);
     return ok;
+  };
+
+  // User Management Handlers (CRUD)
+  const handleSaveUser = async (userData: {
+    id?: string;
+    username: string;
+    fullName: string;
+    role: UserRole;
+    phoneNumber: string;
+    password?: string;
+    isActive: boolean;
+  }): Promise<boolean> => {
+    try {
+      if (userData.id) {
+        // Update existing user
+        const updatedUser = await SupabaseService.updateUser(userData.id, {
+          username: userData.username,
+          fullName: userData.fullName,
+          role: userData.role,
+          phoneNumber: userData.phoneNumber,
+          password: userData.password,
+          isActive: userData.isActive,
+        });
+
+        if (updatedUser) {
+          const updatedUsers = users.map((u) => (u.id === updatedUser.id ? updatedUser : u));
+          setUsers(updatedUsers);
+          StorageService.saveUsers(updatedUsers);
+
+          // If updating active user, update active session
+          if (activeUser.id === updatedUser.id) {
+            setActiveUser(updatedUser);
+            StorageService.saveAuthUser(updatedUser);
+          }
+          return true;
+        }
+      } else {
+        // Create new user
+        const newUser = await SupabaseService.createUser({
+          username: userData.username,
+          fullName: userData.fullName,
+          role: userData.role,
+          phoneNumber: userData.phoneNumber,
+          password: userData.password,
+        });
+
+        if (newUser) {
+          const updatedUsers = [...users, newUser];
+          setUsers(updatedUsers);
+          StorageService.saveUsers(updatedUsers);
+          return true;
+        }
+      }
+      return false;
+    } catch (e) {
+      console.error('Error saving user in page.tsx:', e);
+      return false;
+    }
+  };
+
+  const handleDeleteUser = async (userId: string): Promise<boolean> => {
+    if (activeUser.id === userId) {
+      return false;
+    }
+
+    try {
+      const ok = await SupabaseService.deleteUser(userId);
+      if (ok) {
+        const updatedUsers = users.filter((u) => u.id !== userId);
+        setUsers(updatedUsers);
+        StorageService.saveUsers(updatedUsers);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.error('Error deleting user in page.tsx:', e);
+      return false;
+    }
   };
 
   // Broken Products Handlers
@@ -666,6 +745,8 @@ export default function AppHome() {
               onResetData={handleResetData}
               onSaveContainerUnit={handleSaveContainerUnit}
               onDeleteContainerUnit={handleDeleteContainerUnit}
+              onSaveUser={handleSaveUser}
+              onDeleteUser={handleDeleteUser}
             />
           )}
         </main>

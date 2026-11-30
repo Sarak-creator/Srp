@@ -9,6 +9,7 @@ import {
   Supplier,
   SystemSettings,
   UserAccount,
+  UserRole,
   CustomerPayment,
   ContainerUnitItem,
 } from '@/types/water-factory';
@@ -1147,6 +1148,120 @@ export const SupabaseService = {
     } catch (e) {
       console.error('Unexpected error fetching users:', e);
       return [];
+    }
+  },
+
+  async createUser(user: {
+    username: string;
+    fullName: string;
+    role: UserRole;
+    phoneNumber?: string;
+    password?: string;
+  }): Promise<UserAccount | null> {
+    try {
+      const payload: any = {
+        username: user.username.trim().toLowerCase(),
+        full_name: user.fullName.trim(),
+        role: user.role,
+        phone: user.phoneNumber?.trim() || null,
+        password_hash: user.password && user.password.trim() ? user.password.trim() : 'pbkdf2_sha256_mock_hash',
+        is_active: true,
+      };
+
+      const { data, error } = await supabase
+        .from('users')
+        .insert(payload)
+        .select('id, username, full_name, role, phone, is_active')
+        .single();
+
+      if (error) {
+        console.error('Error creating user in Supabase:', error.message);
+        throw error;
+      }
+
+      return {
+        id: data.id,
+        username: data.username,
+        fullName: data.full_name,
+        role: data.role as UserRole,
+        phoneNumber: data.phone || '',
+        isActive: Boolean(data.is_active),
+      };
+    } catch (e) {
+      console.error('Unexpected error creating user:', e);
+      throw e;
+    }
+  },
+
+  async updateUser(
+    id: string,
+    updates: {
+      username?: string;
+      fullName?: string;
+      role?: UserRole;
+      phoneNumber?: string;
+      password?: string;
+      isActive?: boolean;
+    }
+  ): Promise<UserAccount | null> {
+    try {
+      const payload: any = {};
+      if (updates.username !== undefined) payload.username = updates.username.trim().toLowerCase();
+      if (updates.fullName !== undefined) payload.full_name = updates.fullName.trim();
+      if (updates.role !== undefined) payload.role = updates.role;
+      if (updates.phoneNumber !== undefined) payload.phone = updates.phoneNumber.trim() || null;
+      if (updates.password && updates.password.trim()) payload.password_hash = updates.password.trim();
+      if (updates.isActive !== undefined) payload.is_active = updates.isActive;
+
+      const { data, error } = await supabase
+        .from('users')
+        .update(payload)
+        .eq('id', id)
+        .select('id, username, full_name, role, phone, is_active')
+        .single();
+
+      if (error) {
+        console.error('Error updating user in Supabase:', error.message);
+        throw error;
+      }
+
+      return {
+        id: data.id,
+        username: data.username,
+        fullName: data.full_name,
+        role: data.role as UserRole,
+        phoneNumber: data.phone || '',
+        isActive: Boolean(data.is_active),
+      };
+    } catch (e) {
+      console.error('Unexpected error updating user:', e);
+      throw e;
+    }
+  },
+
+  async deleteUser(id: string): Promise<boolean> {
+    try {
+      // First attempt hard delete
+      const { error: delError } = await supabase.from('users').delete().eq('id', id);
+      if (!delError) {
+        return true;
+      }
+
+      // If restricted by foreign keys (e.g. past orders/expenses), fallback to soft-delete
+      console.warn('Hard delete failed, falling back to deactivating user:', delError.message);
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({ is_active: false })
+        .eq('id', id);
+
+      if (updateError) {
+        console.error('Error soft-deleting user:', updateError.message);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      console.error('Unexpected error deleting user:', e);
+      return false;
     }
   },
 

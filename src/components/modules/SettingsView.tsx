@@ -19,9 +19,13 @@ import {
   CheckCircle2,
   AlertCircle,
   HelpCircle,
+  Trash2,
+  UserPlus,
+  Phone,
 } from 'lucide-react';
 import { SystemSettings, UserAccount, UserRole, ContainerUnitItem, Product } from '@/types/water-factory';
 import { ContainerUnitsModal } from './ContainerUnitsModal';
+import { UserModal } from './UserModal';
 import { testTelegramConnection } from '@/lib/telegram-service';
 
 interface SettingsViewProps {
@@ -35,6 +39,16 @@ interface SettingsViewProps {
   onResetData: () => void;
   onSaveContainerUnit?: (unit: ContainerUnitItem) => Promise<boolean | ContainerUnitItem | null>;
   onDeleteContainerUnit?: (id: string) => Promise<boolean>;
+  onSaveUser?: (userData: {
+    id?: string;
+    username: string;
+    fullName: string;
+    role: UserRole;
+    phoneNumber: string;
+    password?: string;
+    isActive: boolean;
+  }) => Promise<boolean>;
+  onDeleteUser?: (id: string) => Promise<boolean>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -48,6 +62,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetData,
   onSaveContainerUnit,
   onDeleteContainerUnit,
+  onSaveUser,
+  onDeleteUser,
 }) => {
   // Form State
   const [factoryNameKh, setFactoryNameKh] = useState(settings.factoryNameKh);
@@ -58,6 +74,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [receiptFooterKh, setReceiptFooterKh] = useState(settings.receiptFooterKh);
   const [isSavedNotice, setIsSavedNotice] = useState(false);
   const [isUnitsModalOpen, setIsUnitsModalOpen] = useState(false);
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [userToEdit, setUserToEdit] = useState<UserAccount | null>(null);
 
   // Telegram Bot State
   const [telegramBotToken, setTelegramBotToken] = useState(settings.telegramBotToken || '');
@@ -536,35 +554,136 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Role-Based Access Control / Switch User Section */}
       <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-        <h3 className="text-xs font-bold text-white flex items-center gap-2">
-          <Shield className="w-4 h-4 text-cyan-400" />
-          គណនីអ្នកប្រើប្រាស់ក្នុងប្រព័ន្ធ (System User Accounts)
-        </h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+              <Shield className="w-4 h-4 text-cyan-400" />
+              គ្រប់គ្រងគណនីអ្នកប្រើប្រាស់ (User Accounts Management)
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              បង្កើត កែប្រែ ឬលុបគណនីបុគ្គលិក (Admin, Cashier, Driver) ព្រមទាំងប្តូរគណនីប្រើប្រាស់
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {onSaveUser && (
+            <button
+              onClick={() => {
+                setUserToEdit(null);
+                setIsUserModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 shadow-md shadow-cyan-600/20 transition active:scale-95 shrink-0"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>បន្ថែមគណនីថ្មី (Add User)</span>
+            </button>
+          )}
+        </div>
+
+        {/* User Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {users.map((u) => {
             const isCurrent = u.id === activeUser.id;
             return (
-              <button
+              <div
                 key={u.id}
-                onClick={() => onSwitchUser(u)}
-                className={`p-4 rounded-2xl border text-left transition ${
+                className={`p-4 rounded-2xl border transition flex flex-col justify-between ${
                   isCurrent
                     ? 'bg-cyan-950/40 border-cyan-500 shadow-md shadow-cyan-500/10'
-                    : 'bg-slate-950 border-slate-800 hover:bg-slate-800'
+                    : 'bg-slate-950 border-slate-800 hover:border-slate-700'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-bold text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800/40">
-                    {u.role}
-                  </span>
-                  {isCurrent && (
-                    <span className="text-[10px] text-emerald-400 font-bold">✓ កំពុងប្រើប្រាស់</span>
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span
+                      className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
+                        u.role === 'admin'
+                          ? 'text-cyan-400 bg-cyan-950/80 border-cyan-800/40'
+                          : u.role === 'cashier'
+                          ? 'text-blue-400 bg-blue-950/80 border-blue-800/40'
+                          : 'text-indigo-400 bg-indigo-950/80 border-indigo-800/40'
+                      }`}
+                    >
+                      {u.role}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      {isCurrent ? (
+                        <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950/50 px-2 py-0.5 rounded-full border border-emerald-800/40 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span>កំពុងប្រើ</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                            u.isActive
+                              ? 'text-emerald-400 bg-emerald-950/40'
+                              : 'text-rose-400 bg-rose-950/40'
+                          }`}
+                        >
+                          {u.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm font-bold text-white truncate">{u.fullName}</p>
+                  <p className="text-[11px] text-cyan-400 font-mono mt-0.5">@{u.username}</p>
+                  {u.phoneNumber && (
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-1">
+                      <Phone className="w-3 h-3 text-slate-500" />
+                      <span>{u.phoneNumber}</span>
+                    </p>
                   )}
                 </div>
-                <p className="text-xs font-bold text-white mt-2">{u.fullName}</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">@{u.username} • {u.phoneNumber}</p>
-              </button>
+
+                {/* Card Action Buttons */}
+                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-1.5">
+                  {!isCurrent ? (
+                    <button
+                      onClick={() => onSwitchUser(u)}
+                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-700/60 transition active:scale-95"
+                    >
+                      ប្តូរមកគណនីនេះ
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-slate-500 italic">គណនីបច្ចុប្បន្ន</span>
+                  )}
+
+                  <div className="flex items-center gap-1 ml-auto">
+                    {onSaveUser && (
+                      <button
+                        onClick={() => {
+                          setUserToEdit(u);
+                          setIsUserModalOpen(true);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-900 border border-transparent hover:border-slate-800 transition"
+                        title="កែប្រែគណនី (Edit User)"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    {onDeleteUser && (
+                      <button
+                        onClick={() => {
+                          if (isCurrent) {
+                            alert('មិនអាចលុបគណនីដែលកំពុងដំណើរការនេះបានទេ! (Cannot delete currently active account)');
+                            return;
+                          }
+                          if (confirm(`តើអ្នកពិតជាចង់លុបគណនី "${u.fullName}" (@${u.username}) មែនទេ?`)) {
+                            onDeleteUser(u.id);
+                          }
+                        }}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 border border-transparent hover:border-rose-900/40 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                        disabled={isCurrent}
+                        title={isCurrent ? 'មិនអាចលុបគណនីកំពុងដំណើរការ' : 'លុបគណនី (Delete User)'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -600,6 +719,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           products={products}
           onSaveUnit={onSaveContainerUnit}
           onDeleteUnit={onDeleteContainerUnit}
+        />
+      )}
+
+      {/* User Management Modal (Create & Edit) */}
+      {onSaveUser && (
+        <UserModal
+          isOpen={isUserModalOpen}
+          onClose={() => {
+            setIsUserModalOpen(false);
+            setUserToEdit(null);
+          }}
+          userToEdit={userToEdit}
+          onSave={onSaveUser}
         />
       )}
     </div>
