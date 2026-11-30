@@ -23,6 +23,7 @@ const STORAGE_KEYS = {
   SETTINGS: 'srp_water_settings',
   USERS: 'srp_water_users',
   CONTAINER_UNITS: 'srp_water_container_units',
+  AUTH_USER: 'srp_water_auth_user',
 };
 
 // Clean defaults - strictly NO demo or mock data
@@ -142,6 +143,25 @@ export const StorageService = {
   },
   saveContainerUnits(units: ContainerUnitItem[]): void {
     setItem(STORAGE_KEYS.CONTAINER_UNITS, units);
+  },
+
+  getAuthUser(): UserAccount | null {
+    return getItem<UserAccount | null>(STORAGE_KEYS.AUTH_USER, null);
+  },
+  saveAuthUser(user: UserAccount | null): void {
+    if (user) {
+      setItem(STORAGE_KEYS.AUTH_USER, user);
+    } else {
+      this.clearAuthUser();
+    }
+  },
+  clearAuthUser(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+    } catch (e) {
+      console.error('Failed to clear auth user:', e);
+    }
   },
 
   /**

@@ -26,3 +26,27 @@ declare module 'next/server.js' {
   export type NextRequest = any;
 }
 
+declare module 'next/navigation' {
+  export function useRouter(): {
+    push(href: string, options?: any): void;
+    replace(href: string, options?: any): void;
+    refresh(): void;
+    back(): void;
+    forward(): void;
+    prefetch(href: string, options?: any): void;
+  };
+  export function usePathname(): string;
+  export function useSearchParams(): any;
+  export function useParams(): any;
+  export function redirect(url: string): never;
+}
+
+declare module 'next/navigation.js' {
+  export function useRouter(): any;
+  export function usePathname(): string;
+  export function useSearchParams(): any;
+  export function useParams(): any;
+  export function redirect(url: string): never;
+}
+
+

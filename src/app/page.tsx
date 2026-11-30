@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { StorageService, DEFAULT_CLEAN_SETTINGS, DEFAULT_CLEAN_USER } from '@/lib/storage';
 import { SupabaseService } from '@/lib/supabase-service';
+import { AuthService } from '@/lib/auth-service';
+import { LoginPage } from '@/components/auth/LoginPage';
 import {
   Product,
   Customer,
@@ -68,6 +70,21 @@ export default function AppHome() {
   const [activeUser, setActiveUser] = useState<UserAccount>(DEFAULT_CLEAN_USER);
   const [containerUnits, setContainerUnits] = useState<ContainerUnitItem[]>([]);
 
+  // Authentication State
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+
+  useEffect(() => {
+    const current = AuthService.getCurrentUser();
+    if (current && current.username) {
+      setActiveUser(current);
+      setIsAuthenticated(true);
+    } else {
+      setIsAuthenticated(false);
+    }
+    setAuthChecked(true);
+  }, []);
+
   // Load live data from Supabase Cloud Database on Mount
   const loadDataFromSupabase = useCallback(async () => {
     setIsSyncing(true);
@@ -114,7 +131,14 @@ export default function AppHome() {
       if (dbSettings) setSettings(dbSettings);
       if (dbUsers.length > 0) {
         setUsers(dbUsers);
-        setActiveUser(dbUsers[0]);
+        const current = AuthService.getCurrentUser();
+        if (current && current.username) {
+          const matched = dbUsers.find((u) => u.id === current.id || u.username === current.username);
+          if (matched) {
+            setActiveUser(matched);
+            StorageService.saveAuthUser(matched);
+          }
+        }
       }
       setContainerUnits(dbUnits);
 
@@ -450,7 +474,22 @@ export default function AppHome() {
     await loadDataFromSupabase();
   };
 
-  if (!isLoaded) {
+  const handleLoginSuccess = (user: UserAccount) => {
+    setActiveUser(user);
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    AuthService.logout();
+    setIsAuthenticated(false);
+  };
+
+  const handleSwitchUser = (user: UserAccount) => {
+    setActiveUser(user);
+    StorageService.saveAuthUser(user);
+  };
+
+  if (!isLoaded || !authChecked) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-slate-950 text-white">
         <div className="flex flex-col items-center gap-3">
@@ -459,6 +498,10 @@ export default function AppHome() {
         </div>
       </div>
     );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage onSuccess={handleLoginSuccess} />;
   }
 
   // Count uncollected debtors & bottle holders for badges
@@ -474,6 +517,7 @@ export default function AppHome() {
         onOpenPos={() => handleSelectModule('pos')}
         onUpdateRate={handleUpdateExchangeRate}
         onToggleMobileMenu={() => setIsMobileDrawerOpen((prev) => !prev)}
+        onLogout={handleLogout}
       />
 
       {/* Main Workspace with Fixed Sidebar */}
@@ -501,6 +545,7 @@ export default function AppHome() {
               return next;
             });
           }}
+          onLogout={handleLogout}
         />
 
         {/* Dynamic Content Pane for the 11 Modules (responsive padding with pb-24 for mobile nav bar) */}
@@ -617,7 +662,7 @@ export default function AppHome() {
               containerUnits={containerUnits}
               products={products}
               onSaveSettings={handleSaveSettings}
-              onSwitchUser={setActiveUser}
+              onSwitchUser={handleSwitchUser}
               onResetData={handleResetData}
               onSaveContainerUnit={handleSaveContainerUnit}
               onDeleteContainerUnit={handleDeleteContainerUnit}

@@ -9,6 +9,7 @@ import {
   Menu,
   Maximize,
   Minimize,
+  LogOut,
 } from 'lucide-react';
 import { SystemSettings, UserAccount } from '@/types/water-factory';
 import { SrpLogo } from '@/components/common/SrpLogo';
@@ -19,6 +20,7 @@ interface HeaderBarProps {
   onOpenPos: () => void;
   onUpdateRate: (newRate: number) => void;
   onToggleMobileMenu?: () => void;
+  onLogout?: () => void;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -27,6 +29,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenPos,
   onUpdateRate,
   onToggleMobileMenu,
+  onLogout,
 }) => {
   const [isEditingRate, setIsEditingRate] = useState(false);
   const [tempRate, setTempRate] = useState(settings.exchangeRateKhrPerUsd.toString());
@@ -184,6 +187,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Logout Action Button */}
+          {onLogout && (
+            <button
+              onClick={() => {
+                if (confirm('តើអ្នកពិតជាចង់ចាកចេញពីប្រព័ន្ធមែនទេ? (Do you want to log out?)')) {
+                  onLogout();
+                }
+              }}
+              className="p-2 rounded-xl bg-slate-800/80 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 border border-slate-700/80 hover:border-rose-800/40 transition active:scale-95 flex items-center gap-1.5"
+              title="ចាកចេញពីប្រព័ន្ធ (Log Out)"
+              aria-label="Log out"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden xl:inline text-[11px] font-semibold">ចាកចេញ</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

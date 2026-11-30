@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Pin,
+  LogOut,
 } from 'lucide-react';
 import { SrpLogo } from '@/components/common/SrpLogo';
 
@@ -45,6 +46,7 @@ interface SidebarProps {
   onToggleCollapse?: () => void;
   isFixed?: boolean;
   onToggleFixed?: () => void;
+  onLogout?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -58,6 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   isFixed = true,
   onToggleFixed,
+  onLogout,
 }) => {
   const menuItems = [
     {
@@ -317,6 +320,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
         </nav>
+
+        {/* Logout Action */}
+        {onLogout && (
+          <div className="px-3 py-2 flex-shrink-0">
+            <button
+              onClick={() => {
+                if (confirm('តើអ្នកពិតជាចង់ចាកចេញពីប្រព័ន្ធមែនទេ? (Do you want to log out?)')) {
+                  onLogout();
+                }
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 bg-rose-950/20 hover:bg-rose-950/50 border border-rose-900/40 transition active:scale-95 ${
+                collapsed ? 'justify-center px-0' : ''
+              }`}
+              title="ចាកចេញពីប្រព័ន្ធ (Sign Out)"
+            >
+              <LogOut className="w-4 h-4 shrink-0 text-rose-400" />
+              {!collapsed && <span>ចាកចេញពីប្រព័ន្ធ</span>}
+            </button>
+          </div>
+        )}
 
         {/* Footer Info */}
         <div
