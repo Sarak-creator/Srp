@@ -5,6 +5,7 @@ import { StorageService, DEFAULT_CLEAN_SETTINGS, DEFAULT_CLEAN_USER } from '@/li
 import { SupabaseService } from '@/lib/supabase-service';
 import { AuthService } from '@/lib/auth-service';
 import { LoginPage } from '@/components/auth/LoginPage';
+import { DatabaseService, BackupPayload } from '@/lib/database-service';
 import {
   Product,
   Customer,
@@ -553,6 +554,30 @@ export default function AppHome() {
     await loadDataFromSupabase();
   };
 
+  const handleBackupDatabase = async () => {
+    return await DatabaseService.exportBackup();
+  };
+
+  const handleRestoreDatabase = async (backupData: BackupPayload): Promise<boolean> => {
+    const res = await DatabaseService.restoreFromBackup(backupData);
+    if (res.success) {
+      StorageService.clearLocalDemoData();
+      await loadDataFromSupabase();
+      return true;
+    }
+    return false;
+  };
+
+  const handleResetAllData = async (): Promise<boolean> => {
+    const res = await DatabaseService.resetAllData();
+    if (res.success) {
+      StorageService.clearLocalDemoData();
+      await loadDataFromSupabase();
+      return true;
+    }
+    return false;
+  };
+
   const handleLoginSuccess = (user: UserAccount) => {
     setActiveUser(user);
     setIsAuthenticated(true);
@@ -747,6 +772,9 @@ export default function AppHome() {
               onDeleteContainerUnit={handleDeleteContainerUnit}
               onSaveUser={handleSaveUser}
               onDeleteUser={handleDeleteUser}
+              onBackupDatabase={handleBackupDatabase}
+              onRestoreDatabase={handleRestoreDatabase}
+              onResetAllData={handleResetAllData}
             />
           )}
         </main>

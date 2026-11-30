@@ -22,10 +22,18 @@ import {
   Trash2,
   UserPlus,
   Phone,
+  Download,
+  Upload,
+  Database,
+  RotateCcw,
+  ShieldAlert,
+  Loader2,
 } from 'lucide-react';
 import { SystemSettings, UserAccount, UserRole, ContainerUnitItem, Product } from '@/types/water-factory';
 import { ContainerUnitsModal } from './ContainerUnitsModal';
 import { UserModal } from './UserModal';
+import { ResetConfirmationModal, RestoreConfirmationModal } from './DatabaseModals';
+import { BackupPayload } from '@/lib/database-service';
 import { testTelegramConnection } from '@/lib/telegram-service';
 
 interface SettingsViewProps {
@@ -49,6 +57,9 @@ interface SettingsViewProps {
     isActive: boolean;
   }) => Promise<boolean>;
   onDeleteUser?: (id: string) => Promise<boolean>;
+  onBackupDatabase?: () => Promise<{ success: boolean; filename?: string; counts?: any; error?: string }>;
+  onRestoreDatabase?: (backupData: BackupPayload) => Promise<boolean>;
+  onResetAllData?: () => Promise<boolean>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -64,6 +75,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onDeleteContainerUnit,
   onSaveUser,
   onDeleteUser,
+  onBackupDatabase,
+  onRestoreDatabase,
+  onResetAllData,
 }) => {
   // Form State
   const [factoryNameKh, setFactoryNameKh] = useState(settings.factoryNameKh);
@@ -76,6 +90,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isUnitsModalOpen, setIsUnitsModalOpen] = useState(false);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [userToEdit, setUserToEdit] = useState<UserAccount | null>(null);
+
+  // Database Management State
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+  const [selectedBackupData, setSelectedBackupData] = useState<BackupPayload | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [dbNotice, setDbNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleExportBackup = async () => {
+    if (!onBackupDatabase) return;
+    setIsExporting(true);
+    setDbNotice(null);
+    try {
+      const res = await onBackupDatabase();
+      if (res.success) {
+        setDbNotice({
+          type: 'success',
+          message: `បានទាញយកឯកសារ Backup ដោយជោគជ័យ: ${res.filename || ''}`,
+        });
+      } else {
+        setDbNotice({
+          type: 'error',
+          message: res.error || 'មិនអាចទាញយកឯកសារ Backup បានទេ',
+        });
+      }
+    } catch (e: any) {
+      setDbNotice({ type: 'error', message: e?.message || 'កំហុសពេល Backup' });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const parsed = JSON.parse(text);
+        if (!parsed || !parsed.data) {
+          alert('ឯកសារដែលបានជ្រើសមិនមែនជាទម្រង់ Backup ត្រឹមត្រូវទេ!');
+          return;
+        }
+        setSelectedBackupData(parsed);
+        setIsRestoreModalOpen(true);
+      } catch (err) {
+        alert('មិនអាចអានឯកសារ JSON បានទេ សូមពិនិត្យឯកសារឡើងវិញ');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   // Telegram Bot State
   const [telegramBotToken, setTelegramBotToken] = useState(settings.telegramBotToken || '');
@@ -689,25 +758,116 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Reset Data to Factory Defaults Section */}
-      <div className="p-6 rounded-3xl bg-rose-950/10 border border-rose-900/30 flex items-center justify-between">
+      {/* Database Management: Backup, Restore & Reset Section */}
+      <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-5">
         <div>
-          <h4 className="text-xs font-bold text-rose-400">កំណត់ទិន្នន័យឡើងវិញ (Reset to Seed Data)</h4>
+          <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+            <Database className="w-4 h-4 text-cyan-400" />
+            គ្រប់គ្រងទិន្នន័យប្រព័ន្ធ (Database Backup, Restore & Reset)
+          </h3>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            លុបទិន្នន័យដែលបានលក់សាកល្បង ហើយត្រឡប់ទៅទិន្នន័យដើមរបស់រោងចក្រទឹក
+            ទាញយកឯកសារបម្រុងទុក (Backup), ស្ដារទិន្នន័យចាស់ (Restore) ឬកំណត់ទិន្នន័យឡើងវិញ (Reset All Data)
           </p>
         </div>
-        <button
-          onClick={() => {
-            if (confirm('តើអ្នកពិតជាចង់កំណត់ទិន្នន័យរោងចក្រឡើងវិញមែនទេ?')) {
-              onResetData();
-            }
-          }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:text-white bg-rose-900/40 hover:bg-rose-900 border border-rose-700/50 transition"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>កំណត់ទិន្នន័យដើមឡើងវិញ</span>
-        </button>
+
+        {dbNotice && (
+          <div
+            className={`p-3.5 rounded-2xl flex items-start gap-2.5 text-xs ${
+              dbNotice.type === 'success'
+                ? 'bg-emerald-950/40 border border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-950/40 border border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {dbNotice.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            )}
+            <span className="flex-1 leading-relaxed">{dbNotice.message}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* Card 1: Backup Database */}
+          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 hover:border-slate-700 transition flex flex-col justify-between">
+            <div>
+              <div className="w-9 h-9 rounded-xl bg-cyan-950/80 border border-cyan-800/40 flex items-center justify-center text-cyan-400 mb-2.5">
+                <Download className="w-4 h-4" />
+              </div>
+              <h4 className="text-xs font-bold text-white">បម្រុងទុកទិន្នន័យ (Backup Database)</h4>
+              <p className="text-[11px] text-slate-400 mt-1">
+                ទាញយកទិន្នន័យទាំងអស់ក្នុងប្រព័ន្ធរក្សាទុកជាឯកសារ .json (ផលិតផល, អតិថិជន, វិក្កយបត្រ, ការកំណត់)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              disabled={isExporting}
+              className="mt-4 w-full py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700/80 transition flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>កំពុងទាញយក...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>ទាញយក Backup (.json)</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Card 2: Restore Database */}
+          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 hover:border-slate-700 transition flex flex-col justify-between">
+            <div>
+              <div className="w-9 h-9 rounded-xl bg-blue-950/80 border border-blue-800/40 flex items-center justify-center text-blue-400 mb-2.5">
+                <Upload className="w-4 h-4" />
+              </div>
+              <h4 className="text-xs font-bold text-white">ស្ដារទិន្នន័យឡើងវិញ (Restore Database)</h4>
+              <p className="text-[11px] text-slate-400 mt-1">
+                ជ្រើសរើសឯកសារ Backup (.json) ដើម្បីស្ដារទិន្នន័យចាស់ទាំងអស់ចូលមកក្នុងប្រព័ន្ធវិញ
+              </p>
+            </div>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept=".json,application/json"
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-4 w-full py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700/80 transition flex items-center justify-center gap-2 active:scale-95"
+            >
+              <Upload className="w-3.5 h-3.5 text-blue-400" />
+              <span>ជ្រើសរើសឯកសារ Backup</span>
+            </button>
+          </div>
+
+          {/* Card 3: Reset All Data */}
+          <div className="p-4 rounded-2xl bg-rose-950/20 border border-rose-900/40 hover:border-rose-700/60 transition flex flex-col justify-between">
+            <div>
+              <div className="w-9 h-9 rounded-xl bg-rose-950/80 border border-rose-800/40 flex items-center justify-center text-rose-400 mb-2.5">
+                <RotateCcw className="w-4 h-4" />
+              </div>
+              <h4 className="text-xs font-bold text-rose-300">លុបទិន្នន័យទាំងអស់ (Reset All Data)</h4>
+              <p className="text-[11px] text-slate-400 mt-1">
+                លុបទិន្នន័យប្រតិបត្តិការ វិក្កយបត្រ អតិថិជន ផលិតផល <span className="text-emerald-400 font-semibold">(រក្សាទុកគណនី Admin និងឯកតាផលិតផលដដែល)</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsResetModalOpen(true)}
+              className="mt-4 w-full py-2.5 px-3 rounded-xl text-xs font-bold text-rose-200 hover:text-white bg-rose-900/40 hover:bg-rose-900 border border-rose-700/60 transition flex items-center justify-center gap-2 active:scale-95"
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+              <span>កំណត់ទិន្នន័យឡើងវិញ (Reset)</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Container Units Modal */}
@@ -732,6 +892,46 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
           userToEdit={userToEdit}
           onSave={onSaveUser}
+        />
+      )}
+
+      {/* Database Reset Confirmation Modal */}
+      {onResetAllData && (
+        <ResetConfirmationModal
+          isOpen={isResetModalOpen}
+          onClose={() => setIsResetModalOpen(false)}
+          onConfirmReset={async () => {
+            const ok = await onResetAllData();
+            if (ok) {
+              setDbNotice({
+                type: 'success',
+                message: 'ទិន្នន័យទាំងអស់ត្រូវបានលុបដោយជោគជ័យ! (គណនី Admin និងឯកតាផលិតផលត្រូវបានរក្សាទុក)',
+              });
+            }
+            return ok;
+          }}
+        />
+      )}
+
+      {/* Database Restore Confirmation Modal */}
+      {onRestoreDatabase && (
+        <RestoreConfirmationModal
+          isOpen={isRestoreModalOpen}
+          onClose={() => {
+            setIsRestoreModalOpen(false);
+            setSelectedBackupData(null);
+          }}
+          backupData={selectedBackupData}
+          onConfirmRestore={async (data) => {
+            const ok = await onRestoreDatabase(data);
+            if (ok) {
+              setDbNotice({
+                type: 'success',
+                message: 'ទិន្នន័យត្រូវបានស្ដារឡើងវិញពីឯកសារ Backup ដោយជោគជ័យ!',
+              });
+            }
+            return ok;
+          }}
         />
       )}
     </div>
