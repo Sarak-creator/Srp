@@ -28,6 +28,8 @@ import {
   RotateCcw,
   ShieldAlert,
   Loader2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { SystemSettings, UserAccount, UserRole, ContainerUnitItem, Product } from '@/types/water-factory';
 import { ContainerUnitsModal } from './ContainerUnitsModal';
@@ -35,6 +37,7 @@ import { UserModal } from './UserModal';
 import { ResetConfirmationModal, RestoreConfirmationModal } from './DatabaseModals';
 import { BackupPayload } from '@/lib/database-service';
 import { testTelegramConnection } from '@/lib/telegram-service';
+import { getStoredTheme, applyTheme, ThemeMode } from '@/lib/theme';
 
 interface SettingsViewProps {
   settings: SystemSettings;
@@ -90,6 +93,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isUnitsModalOpen, setIsUnitsModalOpen] = useState(false);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [userToEdit, setUserToEdit] = useState<UserAccount | null>(null);
+
+  // Theme Display State
+  const [currentTheme, setCurrentTheme] = useState<ThemeMode>('dark');
+
+  React.useEffect(() => {
+    setCurrentTheme(getStoredTheme());
+  }, []);
+
+  const handleSelectTheme = (mode: ThemeMode) => {
+    setCurrentTheme(mode);
+    applyTheme(mode);
+  };
 
   // Database Management State
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -236,6 +251,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Main Settings Form */}
       <form onSubmit={handleSave} className="space-y-4">
+        {/* Theme & Display Mode */}
+        <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold text-white flex items-center gap-2">
+              <Sun className="w-4 h-4 text-amber-400" />
+              ទម្រង់រូបរាងប្រព័ន្ធ (Display Theme)
+            </h3>
+            <span className="text-[11px] text-slate-400 font-medium">
+              ជ្រើសរើសផ្ទាំងពណ៌ភ្លឺ ឬងងឹត
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Light Mode Card */}
+            <div
+              onClick={() => handleSelectTheme('light')}
+              className={`p-4 rounded-2xl border cursor-pointer transition select-none flex items-center gap-3.5 ${
+                currentTheme === 'light'
+                  ? 'bg-amber-500/10 border-amber-400 text-slate-900 shadow-md ring-2 ring-amber-400/40'
+                  : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 text-slate-300'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <Sun className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-xs font-bold text-white">ទម្រង់ពណ៌ភ្លឺ (Light Mode)</h4>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  ផ្ទាំងសស្អាត ភ្លឺច្បាស់ ងាយស្រួលមើលពេលថ្ងៃ
+                </p>
+              </div>
+              {currentTheme === 'light' && (
+                <CheckCircle2 className="w-5 h-5 text-amber-500 shrink-0" />
+              )}
+            </div>
+
+            {/* Dark Mode Card */}
+            <div
+              onClick={() => handleSelectTheme('dark')}
+              className={`p-4 rounded-2xl border cursor-pointer transition select-none flex items-center gap-3.5 ${
+                currentTheme === 'dark'
+                  ? 'bg-cyan-500/10 border-cyan-400 text-white shadow-md ring-2 ring-cyan-400/40'
+                  : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 text-slate-300'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-400/40 flex items-center justify-center shrink-0">
+                <Moon className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-xs font-bold text-white">ទម្រង់ពណ៌ងងឹត (Dark Mode)</h4>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  ផ្ទាំងងងឹតទំនើប ស្រួលភ្នែក និងសន្សំសំចៃថ្ម
+                </p>
+              </div>
+              {currentTheme === 'dark' && (
+                <CheckCircle2 className="w-5 h-5 text-cyan-400 shrink-0" />
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Currency & Exchange Rate Section */}
         <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
           <h3 className="text-xs font-bold text-white flex items-center gap-2">

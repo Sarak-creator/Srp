@@ -6,6 +6,7 @@ import { SupabaseService } from '@/lib/supabase-service';
 import { AuthService } from '@/lib/auth-service';
 import { LoginPage } from '@/components/auth/LoginPage';
 import { DatabaseService, BackupPayload } from '@/lib/database-service';
+import { getStoredTheme, applyTheme } from '@/lib/theme';
 import {
   Product,
   Customer,
@@ -77,6 +78,7 @@ export default function AppHome() {
   const [authChecked, setAuthChecked] = useState<boolean>(false);
 
   useEffect(() => {
+    applyTheme(getStoredTheme());
     const current = AuthService.getCurrentUser();
     if (current && current.username) {
       setActiveUser(current);

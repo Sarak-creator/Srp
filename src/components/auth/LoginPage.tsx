@@ -13,10 +13,13 @@ import {
   Loader2,
   Droplets,
   CheckCircle2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { AuthService } from '@/lib/auth-service';
 import { SrpLogo } from '@/components/common/SrpLogo';
 import { UserAccount } from '@/types/water-factory';
+import { getStoredTheme, applyTheme, ThemeMode } from '@/lib/theme';
 
 interface LoginPageProps {
   onSuccess?: (user: UserAccount) => void;
@@ -32,6 +35,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, redirectTo = '/
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  const [currentTheme, setCurrentTheme] = useState<ThemeMode>('dark');
+
+  React.useEffect(() => {
+    setCurrentTheme(getStoredTheme());
+  }, []);
+
+  const handleToggleTheme = () => {
+    const nextTheme: ThemeMode = currentTheme === 'light' ? 'dark' : 'light';
+    setCurrentTheme(nextTheme);
+    applyTheme(nextTheme);
+  };
 
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -90,9 +104,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, redirectTo = '/
             </p>
           </div>
         </div>
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/80 border border-slate-800 text-xs text-slate-400">
-          <Droplets className="w-3.5 h-3.5 text-cyan-400" />
-          <span>v1.0 Production Edition</span>
+        <div className="flex items-center gap-2">
+          {/* Theme Toggle Button */}
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className={`p-2 rounded-xl border transition flex items-center gap-1.5 ${
+              currentTheme === 'light'
+                ? 'bg-amber-500/20 text-amber-500 border-amber-400/40 shadow-sm'
+                : 'bg-slate-900/80 text-slate-300 hover:text-white border border-slate-800'
+            }`}
+            title={currentTheme === 'light' ? 'ប្តូរទៅ Dark Mode' : 'ប្តូរទៅ Light Mode'}
+            aria-label="Toggle theme"
+          >
+            {currentTheme === 'light' ? (
+              <Sun className="w-4 h-4 text-amber-500" />
+            ) : (
+              <Moon className="w-4 h-4 text-cyan-400" />
+            )}
+            <span className="hidden sm:inline text-xs font-semibold">
+              {currentTheme === 'light' ? 'ពន្លឺ' : 'ងងឹត'}
+            </span>
+          </button>
+
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 text-xs text-slate-400">
+            <Droplets className="w-3.5 h-3.5 text-cyan-400" />
+            <span>v1.0 Production Edition</span>
+          </div>
         </div>
       </header>
 

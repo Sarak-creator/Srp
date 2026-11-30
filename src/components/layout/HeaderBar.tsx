@@ -10,9 +10,12 @@ import {
   Maximize,
   Minimize,
   LogOut,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { SystemSettings, UserAccount } from '@/types/water-factory';
 import { SrpLogo } from '@/components/common/SrpLogo';
+import { getStoredTheme, applyTheme, ThemeMode } from '@/lib/theme';
 
 interface HeaderBarProps {
   settings: SystemSettings;
@@ -36,6 +39,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
   // Fullscreen State
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Theme State (Light vs Dark)
+  const [currentTheme, setCurrentTheme] = useState<ThemeMode>('dark');
+
+  useEffect(() => {
+    setCurrentTheme(getStoredTheme());
+  }, []);
+
+  const handleToggleTheme = () => {
+    const nextTheme: ThemeMode = currentTheme === 'light' ? 'dark' : 'light';
+    setCurrentTheme(nextTheme);
+    applyTheme(nextTheme);
+  };
 
   useEffect(() => {
     // Track fullscreen change events
@@ -108,6 +124,27 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         {/* Center / Right Control Widgets */}
         <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
+          {/* Light / Dark Mode Toggle Button */}
+          <button
+            onClick={handleToggleTheme}
+            className={`p-2 rounded-xl border transition flex items-center gap-1.5 ${
+              currentTheme === 'light'
+                ? 'bg-amber-500/20 text-amber-500 border-amber-400/40 shadow-sm'
+                : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 border-slate-700/80'
+            }`}
+            title={currentTheme === 'light' ? 'ប្តូរទៅផ្ទាំងងងឹត (Switch to Dark Mode)' : 'ប្តូរទៅផ្ទាំងភ្លឺ (Switch to Light Mode)'}
+            aria-label="Toggle Theme"
+          >
+            {currentTheme === 'light' ? (
+              <Sun className="w-4 h-4 text-amber-500" />
+            ) : (
+              <Moon className="w-4 h-4 text-cyan-400" />
+            )}
+            <span className="hidden xl:inline text-[11px] font-semibold">
+              {currentTheme === 'light' ? 'ពន្លឺ' : 'ងងឹត'}
+            </span>
+          </button>
+
           {/* Fullscreen Toggle Button */}
           <button
             onClick={handleToggleFullscreen}
