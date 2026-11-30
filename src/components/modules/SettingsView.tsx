@@ -538,7 +538,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
         <h3 className="text-xs font-bold text-white flex items-center gap-2">
           <Shield className="w-4 h-4 text-cyan-400" />
-          ប្តូរគណនីអ្នកប្រើប្រាស់សាកល្បង (Role-Based Testing: Admin / Cashier / Driver)
+          គណនីអ្នកប្រើប្រាស់ក្នុងប្រព័ន្ធ (System User Accounts)
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

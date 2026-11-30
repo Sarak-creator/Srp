@@ -11,15 +11,12 @@ import {
   ArrowRight,
   AlertCircle,
   Loader2,
-  Sparkles,
-  ShoppingBag,
-  Truck,
   Droplets,
   CheckCircle2,
 } from 'lucide-react';
 import { AuthService } from '@/lib/auth-service';
 import { SrpLogo } from '@/components/common/SrpLogo';
-import { UserAccount, UserRole } from '@/types/water-factory';
+import { UserAccount } from '@/types/water-factory';
 
 interface LoginPageProps {
   onSuccess?: (user: UserAccount) => void;
@@ -68,33 +65,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, redirectTo = '/
     } catch (err: any) {
       console.error('Login submit error:', err);
       setErrorMessage('មានបញ្ហាក្នុងការផ្ទៀងផ្ទាត់គណនី សូមព្យាយាមម្តងទៀត');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleQuickRoleLogin = async (role: UserRole, defaultUsername: string) => {
-    setUsername(defaultUsername);
-    setPassword('admin123');
-    setErrorMessage('');
-    setIsLoading(true);
-
-    try {
-      const result = await AuthService.quickLoginByRole(role);
-      if (result.success && result.user) {
-        setSuccessNotice(`បានចូលប្រើដោយជោគជ័យ: ${result.user.fullName}`);
-        if (onSuccess) {
-          onSuccess(result.user);
-        } else {
-          setTimeout(() => {
-            router.push(redirectTo);
-          }, 350);
-        }
-      } else {
-        setErrorMessage(result.error || 'ការចូលប្រើប្រាស់មិនជោគជ័យទេ');
-      }
-    } catch (err: any) {
-      setErrorMessage('មានបញ្ហាក្នុងការចូលប្រើប្រាស់គណនីរហ័ស');
     } finally {
       setIsLoading(false);
     }
@@ -185,14 +155,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, redirectTo = '/
 
               {/* Password Input */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-300">
-                    ពាក្យសម្ងាត់ (Password)
-                  </label>
-                  <span className="text-[11px] text-cyan-400/80 font-medium">
-                    (លំនាំដើម: admin123)
-                  </span>
-                </div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  ពាក្យសម្ងាត់ (Password)
+                </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                     <Lock className="w-4 h-4" />
@@ -249,67 +214,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, redirectTo = '/
                 )}
               </button>
             </form>
-
-            {/* Quick Demo Login Role Switcher */}
-            <div className="mt-6 pt-5 border-t border-slate-800">
-              <div className="flex items-center gap-1.5 mb-3 text-[11px] font-semibold text-slate-400">
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                <span>ចូលគណនីរហ័ស (Quick Demo Accounts)</span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {/* Admin Quick Login */}
-                <button
-                  type="button"
-                  onClick={() => handleQuickRoleLogin('admin', 'admin')}
-                  disabled={isLoading}
-                  className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-cyan-500/50 hover:bg-cyan-950/20 transition text-left group disabled:opacity-50"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <ShieldCheck className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition" />
-                    <span className="text-[9px] uppercase font-bold px-1 rounded bg-cyan-950 text-cyan-400 border border-cyan-800/40">
-                      Admin
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-bold text-white leading-tight truncate">អ្នកគ្រប់គ្រង</p>
-                  <p className="text-[9px] text-slate-500 truncate mt-0.5">@admin</p>
-                </button>
-
-                {/* Cashier Quick Login */}
-                <button
-                  type="button"
-                  onClick={() => handleQuickRoleLogin('cashier', 'cashier1')}
-                  disabled={isLoading}
-                  className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-blue-500/50 hover:bg-blue-950/20 transition text-left group disabled:opacity-50"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <ShoppingBag className="w-4 h-4 text-blue-400 group-hover:scale-110 transition" />
-                    <span className="text-[9px] uppercase font-bold px-1 rounded bg-blue-950 text-blue-400 border border-blue-800/40">
-                      POS
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-bold text-white leading-tight truncate">អ្នកគិតលុយ</p>
-                  <p className="text-[9px] text-slate-500 truncate mt-0.5">@cashier1</p>
-                </button>
-
-                {/* Driver Quick Login */}
-                <button
-                  type="button"
-                  onClick={() => handleQuickRoleLogin('driver', 'driver1')}
-                  disabled={isLoading}
-                  className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/50 hover:bg-indigo-950/20 transition text-left group disabled:opacity-50"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <Truck className="w-4 h-4 text-indigo-400 group-hover:scale-110 transition" />
-                    <span className="text-[9px] uppercase font-bold px-1 rounded bg-indigo-950 text-indigo-400 border border-indigo-800/40">
-                      Driver
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-bold text-white leading-tight truncate">អ្នកដឹកជញ្ជូន</p>
-                  <p className="text-[9px] text-slate-500 truncate mt-0.5">@driver1</p>
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* Security Note at bottom */}

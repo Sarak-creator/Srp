@@ -122,62 +122,6 @@ export const AuthService = {
   },
 
   /**
-   * Quick login by role (e.g. for POS touch screens or demo switching)
-   */
-  async quickLoginByRole(role: UserRole): Promise<AuthResult> {
-    try {
-      // 1. Try fetching from Supabase
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('role', role)
-        .eq('is_active', true)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (!error && data) {
-        const userAccount: UserAccount = {
-          id: data.id,
-          username: data.username,
-          fullName: data.full_name,
-          role: data.role as UserRole,
-          phoneNumber: data.phone || '',
-          isActive: Boolean(data.is_active),
-        };
-        StorageService.saveAuthUser(userAccount);
-        return { success: true, user: userAccount };
-      }
-
-      // 2. Check local users cache
-      const cachedUsers = StorageService.getUsers();
-      const matchedLocal = cachedUsers.find((u) => u.role === role && u.isActive);
-      if (matchedLocal) {
-        StorageService.saveAuthUser(matchedLocal);
-        return { success: true, user: matchedLocal };
-      }
-
-      // 3. Fallback default
-      const defaultUser: UserAccount = {
-        ...DEFAULT_CLEAN_USER,
-        role,
-        username: role,
-        fullName:
-          role === 'admin'
-            ? 'អ្នកគ្រប់គ្រងទូទៅ (Admin)'
-            : role === 'cashier'
-            ? 'បុគ្គលិកគិតលុយ (Cashier)'
-            : 'អ្នកដឹកជញ្ជូន (Driver)',
-      };
-      StorageService.saveAuthUser(defaultUser);
-      return { success: true, user: defaultUser };
-    } catch (e) {
-      console.error('Quick login error:', e);
-      return { success: false, error: 'មិនអាចចូលគណនីរហ័សបានទេ' };
-    }
-  },
-
-  /**
    * Sign out current user and clear local storage session
    */
   logout(): void {
