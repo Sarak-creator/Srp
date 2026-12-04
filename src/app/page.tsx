@@ -651,7 +651,6 @@ export default function AppHome() {
               return next;
             });
           }}
-          onLogout={handleLogout}
         />
 
         {/* Dynamic Content Pane for the 11 Modules (responsive padding with pb-24 for mobile nav bar) */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -18,12 +18,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Pin,
-  LogOut,
-  Sun,
-  Moon,
 } from 'lucide-react';
 import { SrpLogo } from '@/components/common/SrpLogo';
-import { getStoredTheme, applyTheme, ThemeMode } from '@/lib/theme';
 
 export type ActiveModule =
   | 'dashboard'
@@ -49,7 +45,6 @@ interface SidebarProps {
   onToggleCollapse?: () => void;
   isFixed?: boolean;
   onToggleFixed?: () => void;
-  onLogout?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -63,20 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   isFixed = true,
   onToggleFixed,
-  onLogout,
 }) => {
-  const [currentTheme, setCurrentTheme] = useState<ThemeMode>('dark');
-
-  useEffect(() => {
-    setCurrentTheme(getStoredTheme());
-  }, []);
-
-  const handleToggleTheme = () => {
-    const nextTheme: ThemeMode = currentTheme === 'light' ? 'dark' : 'light';
-    setCurrentTheme(nextTheme);
-    applyTheme(nextTheme);
-  };
-
   const menuItems = [
     {
       id: 'dashboard' as ActiveModule,
@@ -183,17 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
               </div>
 
-              {isMobile ? (
-                onCloseMobile && (
-                  <button
-                    onClick={onCloseMobile}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
-                    aria-label="Close menu"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                )
-              ) : (
+              {!isMobile && (
                 <div className="flex items-center gap-1 shrink-0">
                   {onToggleFixed && (
                     <button
@@ -335,48 +307,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
         </nav>
-
-        {/* Quick Theme Toggle */}
-        <div className="px-3 py-1 flex-shrink-0">
-          <button
-            onClick={handleToggleTheme}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition active:scale-95 ${
-              currentTheme === 'light'
-                ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-400/30'
-                : 'bg-slate-800/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60'
-            } ${collapsed ? 'justify-center px-0' : ''}`}
-            title={currentTheme === 'light' ? 'ប្តូរទៅផ្ទាំងងងឹត (Dark Mode)' : 'ប្តូរទៅផ្ទាំងភ្លឺ (Light Mode)'}
-          >
-            {currentTheme === 'light' ? (
-              <Sun className="w-4 h-4 shrink-0 text-amber-500" />
-            ) : (
-              <Moon className="w-4 h-4 shrink-0 text-cyan-400" />
-            )}
-            {!collapsed && (
-              <span>{currentTheme === 'light' ? 'ទម្រង់ពន្លឺ (Light)' : 'ទម្រង់ងងឹត (Dark)'}</span>
-            )}
-          </button>
-        </div>
-
-        {/* Logout Action */}
-        {onLogout && (
-          <div className="px-3 py-2 flex-shrink-0">
-            <button
-              onClick={() => {
-                if (confirm('តើអ្នកពិតជាចង់ចាកចេញពីប្រព័ន្ធមែនទេ? (Do you want to log out?)')) {
-                  onLogout();
-                }
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 bg-rose-950/20 hover:bg-rose-950/50 border border-rose-900/40 transition active:scale-95 ${
-                collapsed ? 'justify-center px-0' : ''
-              }`}
-              title="ចាកចេញពីប្រព័ន្ធ (Sign Out)"
-            >
-              <LogOut className="w-4 h-4 shrink-0 text-rose-400" />
-              {!collapsed && <span>ចាកចេញពីប្រព័ន្ធ</span>}
-            </button>
-          </div>
-        )}
 
         {/* Footer Info */}
         <div
